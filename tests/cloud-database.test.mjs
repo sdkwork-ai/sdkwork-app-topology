@@ -66,3 +66,15 @@ test('database helpers reject module-scoped aliases', () => {
     /is retired; use SDKWORK_DATABASE_\*/u,
   );
 });
+
+// SDKWORK_OEM_DATABASE_PROFILE_REF is the canonical OEM cluster reference
+// emitted by oemBindingEnvironmentValues (OEM_DEPLOYMENT_SPEC.md section 5):
+// a reference name, never a credential, so it is not a retired alias.
+test('database helpers accept the OEM database profile reference', () => {
+  const resolved = resolveCloudDatabaseEnv({
+    SDKWORK_OEM_DATABASE_PROFILE_REF: 'aidaxuesheng_prod',
+    SDKWORK_DATABASE_URL: 'postgresql://localhost/oem',
+  });
+  assert.equal(resolved.SDKWORK_OEM_DATABASE_PROFILE_REF, 'aidaxuesheng_prod');
+  assert.equal(resolved.SDKWORK_DATABASE_URL, 'postgresql://localhost/oem');
+});
