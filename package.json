@@ -1,45 +1,51 @@
 {
-    "name":  "@sdkwork/app-topology",
-    "version":  "0.2.0",
-    "private":  true,
-    "description":  "SDKWork cross-application topology standard, profile loader, IAM database helpers, and dev orchestration library",
-    "license": "AGPL-3.0-or-later",
-    "type":  "module",
-    "exports":  {
-                    ".":  {
-                              "types":  "./tools/topology/lib/index.mjs",
-                              "import":  "./tools/topology/lib/index.mjs",
-                              "default":  "./tools/topology/lib/index.mjs"
-                          },
-                    "./schema":  "./specs/topology.schema.v5.json",
-                    "./schema/v1":  "./specs/topology.schema.json",
-                    "./schema/v2":  "./specs/topology.schema.v2.json",
-                    "./lifecycle":  "./tools/topology/lib/lifecycle.mjs",
-                    "./access-endpoints":  "./tools/topology/lib/access-endpoints.mjs",
-                    "./network-access":  "./tools/topology/lib/network-access.mjs",
-                    "./runtime-state":  "./tools/topology/lib/runtime-state.mjs"
-                },
-    "bin":  {
-                "sdkwork-topology":  "./scripts/sdkwork-topology.mjs",
-                "sdkwork-app":  "./scripts/sdkwork-app.mjs"
-            },
-    "files":  [
-                  "tools/",
-                  "scripts/",
-                  "specs/",
-                  "etc/templates/",
-                  "docs/",
-                  "examples/"
-              ],
-    "scripts":  {
-                    "stop":  "node ../sdkwork-specs/tools/stop-sdkwork-workspace-processes.mjs --workspace .",
-                    "build":  "node --check scripts/sdkwork-topology.mjs \u0026\u0026 node --check scripts/sdkwork-app.mjs",
-                    "test":  "node --test tests/*.test.mjs",
-                    "check":  "pnpm build \u0026\u0026 pnpm test \u0026\u0026 pnpm run _sdkwork:runtime:topology:validate-example \u0026\u0026 pnpm check:i18n-standard",
-                    "check:i18n-standard":  "node ../sdkwork-specs/tools/check-i18n-standard.mjs --root .",
-                    "verify":  "pnpm check",
-                    "clean":  "node -e \"console.log(\u0027sdkwork-app-topology has no generated build output\u0027)\"",
-                    "_sdkwork:runtime:topology:validate-example":  "node scripts/sdkwork-topology.mjs validate --root . --spec examples/sdkwork-drive/topology.spec.json",
-                    "_sdkwork:runtime:topology:print-matrix-example":  "node scripts/sdkwork-topology.mjs print-matrix --root . --spec examples/sdkwork-drive/topology.spec.json"
-                }
+  "name": "@sdkwork/app-topology",
+  "version": "0.2.0",
+  "private": true,
+  "description": "SDKWork cross-application topology standard, profile loader, IAM database helpers, and dev orchestration library",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./tools/topology/lib/index.mjs",
+      "import": "./tools/topology/lib/index.mjs",
+      "default": "./tools/topology/lib/index.mjs"
+    },
+    "./schema": "./specs/topology.schema.v5.json",
+    "./schema/v1": "./specs/topology.schema.json",
+    "./schema/v2": "./specs/topology.schema.v2.json",
+    "./lifecycle": "./tools/topology/lib/lifecycle.mjs",
+    "./access-endpoints": "./tools/topology/lib/access-endpoints.mjs",
+    "./network-access": "./tools/topology/lib/network-access.mjs",
+    "./runtime-state": "./tools/topology/lib/runtime-state.mjs"
+  },
+  "bin": {
+    "sdkwork-topology": "./scripts/sdkwork-topology.mjs",
+    "sdkwork-app": "./scripts/sdkwork-app.mjs"
+  },
+  "files": [
+    "tools/",
+    "scripts/",
+    "specs/",
+    "etc/templates/",
+    "docs/",
+    "examples/"
+  ],
+  "scripts": {
+    "stop": "node ../sdkwork-specs/tools/stop-sdkwork-workspace-processes.mjs --workspace .",
+    "build": "node --check scripts/sdkwork-topology.mjs && node --check scripts/sdkwork-app.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "pnpm build && pnpm test && pnpm run _sdkwork:runtime:topology:validate-example && pnpm check:i18n-standard",
+    "check:i18n-standard": "node ../sdkwork-specs/tools/check-i18n-standard.mjs --root .",
+    "verify": "pnpm check",
+    "clean": "node -e \"console.log('sdkwork-app-topology has no generated build output')\"",
+    "_sdkwork:runtime:topology:validate-example": "node scripts/sdkwork-topology.mjs validate --root . --spec examples/sdkwork-drive/topology.spec.json",
+    "_sdkwork:runtime:topology:print-matrix-example": "node scripts/sdkwork-topology.mjs print-matrix --root . --spec examples/sdkwork-drive/topology.spec.json"
+  },
+  "pnpm": {
+    "overrides": {
+      "react": "19.3.1",
+      "react-dom": "19.3.1"
+    }
+  }
 }
