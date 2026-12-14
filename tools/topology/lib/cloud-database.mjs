@@ -25,7 +25,8 @@ export function buildPostgresDatabaseUrl({
 
 export function resolveCloudDatabaseUrlFromEnv(env) {
   const retiredKey = Object.keys(env).find(
-    (key) => /^SDKWORK_(?!DATABASE_)[A-Z0-9_]+_DATABASE_/u.test(key),
+    (key) => key !== 'SDKWORK_OEM_DATABASE_PROFILE_REF'
+      && /^SDKWORK_(?!DATABASE_)[A-Z0-9_]+_DATABASE_/u.test(key),
   );
   if (retiredKey) {
     throw new Error(`${retiredKey} is retired; use SDKWORK_DATABASE_*`);

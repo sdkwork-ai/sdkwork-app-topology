@@ -49,6 +49,8 @@ const DEFAULT_DEPLOY_CLI = path.join(WORKSPACE_ROOT, 'sdkwork-specs', 'tools', '
 const DEFAULT_APP_MANIFEST_CHECK_CLI = path.join(WORKSPACE_ROOT, 'sdkwork-specs', 'tools', 'check-app-manifest-standard.mjs');
 const DEFAULT_SOURCE_CONFIG_CHECK_CLI = path.join(WORKSPACE_ROOT, 'sdkwork-specs', 'tools', 'check-source-config-standard.mjs');
 const DEFAULT_ADAPTIVE_WEB_CHECK_CLI = path.join(WORKSPACE_ROOT, 'sdkwork-specs', 'tools', 'check-adaptive-web-standard.mjs');
+const DEFAULT_OEM_BUILD_CONTEXT_CLI = path.join(WORKSPACE_ROOT, 'sdkwork-specs', 'tools', 'oem-build-context.mjs');
+const DEFAULT_RELEASE_ACCESS_TOKEN_HOOK_CLI = path.join(WORKSPACE_ROOT, 'sdkwork-specs', 'tools', 'release-access-token-hook.mjs');
 const DEVELOPMENT_SESSION_HEARTBEAT_MS = 2000;
 const DEVELOPMENT_SESSION_STALE_MS = 15000;
 
@@ -106,6 +108,69 @@ function passthroughArgs(args, excluded) {
     out.push(args[index]);
   }
   return out;
+}
+
+function extractOemDomainOption(args) {
+  const rest = [];
+  let domain = '';
+  for (let index = 0; index < args.length; index += 1) {
+    const token = args[index];
+    if (token === '--oem-domain') {
+      const value = String(args[index + 1] ?? '').trim();
+      if (!value) throw new Error('--oem-domain requires a value');
+      domain = value;
+      index += 1;
+      continue;
+    }
+    if (token.startsWith('--oem-domain=')) {
+      const value = token.slice('--oem-domain='.length).trim();
+      if (!value) throw new Error('--oem-domain requires a value');
+      domain = value;
+      continue;
+    }
+    rest.push(token);
+  }
+  return { args: rest, domain };
+}
+
+function oemHostingEnabled(repoRoot) {
+  return fs.existsSync(path.join(repoRoot, 'etc', 'oem', 'oem.catalog.json'));
+}
+
+function requireOemDomainForLane(repoRoot, lane) {
+  if (!oemHostingEnabled(repoRoot)) return '';
+  const domain = String(process.env.SDKWORK_OEM_DOMAIN ?? '').trim();
+  if (domain) return domain;
+  throw new Error(
+    `${lane}: this OEM-hosting module requires --oem-domain <domain> or SDKWORK_OEM_DOMAIN. `
+    + 'Use the generated OEM env config etc/oem/<key>/config/<domain>/<domain>.<surfaceId>.<profileId>.<env|json>; '
+    + 'materialize it with node ../sdkwork-specs/tools/oem-build-context.mjs --root . --oem-domain <domain>. '
+    + 'The catalog default is never a build, package, release, or deployment input.',
+  );
+}
+
+async function prepareOemBuildLane(repoRoot, domain, phase) {
+  if (!fs.existsSync(DEFAULT_OEM_BUILD_CONTEXT_CLI)) {
+    throw new Error(`missing OEM build-context tool: ${DEFAULT_OEM_BUILD_CONTEXT_CLI}`);
+  }
+  await runCommand(process.execPath, [
+    DEFAULT_OEM_BUILD_CONTEXT_CLI,
+    '--root',
+    repoRoot,
+    '--oem-domain',
+    domain,
+  ], repoRoot, process.env);
+  if (fs.existsSync(DEFAULT_RELEASE_ACCESS_TOKEN_HOOK_CLI)) {
+    await runCommand(process.execPath, [
+      DEFAULT_RELEASE_ACCESS_TOKEN_HOOK_CLI,
+      '--root',
+      repoRoot,
+      '--oem-domain',
+      domain,
+      '--phase',
+      phase,
+    ], repoRoot, process.env);
+  }
 }
 
 async function runCommand(command, args, cwd, env = process.env) {
@@ -984,10 +1049,15 @@ async function runRelease(repoRoot, packageManifest, command, args) {
   if (!option(args, '--target-id') && !option(args, '--deployment-profile')) {
     throw new Error(`${command} requires --target-id or --deployment-profile`);
   }
+  if (oemHostingEnabled(repoRoot)) {
+    const domain = requireOemDomainForLane(repoRoot, command);
+    await prepareOemBuildLane(repoRoot, domain, `pre-${phase}`);
+  }
   await runWorkflow(repoRoot, 'lifecycle', ['--phase', phase, '--run', ...args]);
 }
 
 async function runDeploy(repoRoot, command, args) {
+  requireOemDomainForLane(repoRoot, command);
   const deployCli = frameworkCliPath('SDKWORK_DEPLOY_CLI', DEFAULT_DEPLOY_CLI);
   if (!fs.existsSync(deployCli)) {
     throw new Error(`missing deploy framework: ${deployCli}; set SDKWORK_DEPLOY_CLI for a non-workspace installation`);
@@ -1073,12 +1143,16 @@ async function runStop(repoRoot, packageManifest, args) {
 }
 
 async function main(argv = process.argv.slice(2)) {
-  const [command, ...args] = argv;
+  const [command, ...rawArgs] = argv;
   if (!command || ['help', '--help', '-h'].includes(command)) {
     console.log('Usage: sdkwork-app <dev|stop|build|test|check|verify|clean|doctor|topology:plan|topology:validate|release:<phase>|deploy:validate|deploy:plan|deploy:apply|deploy:rollback|deploy:workflow-apply> [options]');
     return;
   }
-  const repoRoot = path.resolve(option(args, '--root', process.cwd()));
+  const repoRoot = path.resolve(option(rawArgs, '--root', process.cwd()));
+  const oemSelection = extractOemDomainOption(rawArgs);
+  if (oemSelection.domain) process.env.SDKWORK_OEM_DOMAIN = oemSelection.domain;
+  const isDeployCommand = command.startsWith('deploy:');
+  const args = isDeployCommand ? rawArgs : oemSelection.args;
   const forwarded = passthroughArgs(args, new Set(['--root']));
   const packageManifest = loadPackageManifest(repoRoot);
   if (command === 'doctor') {
@@ -1125,6 +1199,21 @@ async function main(argv = process.argv.slice(2)) {
       environment,
       { deploymentProfile: option(forwarded, '--deployment-profile', 'standalone') },
     );
+    if (command === 'build' && oemHostingEnabled(repoRoot)) {
+      const deploymentProfile = option(forwarded, '--deployment-profile', 'standalone');
+      const packagingContext = Boolean(
+        process.env.SDKWORK_RELEASE_TAG
+        || process.env.SDKWORK_PACKAGE_TARGET
+        || process.env.SDKWORK_PACKAGE_ID
+        || process.env.SDKWORK_TARGET_ID
+      );
+      const explicitDomain = String(process.env.SDKWORK_OEM_DOMAIN ?? '').trim();
+      if (explicitDomain || deploymentProfile === 'cloud' || packagingContext) {
+        const domain = requireOemDomainForLane(repoRoot, 'build');
+        env.SDKWORK_OEM_DOMAIN = domain;
+        await prepareOemBuildLane(repoRoot, domain, 'pre-build');
+      }
+    }
     const result = await runPrivateLifecycleScript(repoRoot, packageManifest, script, forwarded, { env });
     if (!result) throw new Error(`missing private lifecycle hook ${script}`);
     if (result.code !== 0) throw new Error(`${script} exited with code ${result.code}`);

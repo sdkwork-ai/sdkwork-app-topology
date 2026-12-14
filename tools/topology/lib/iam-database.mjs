@@ -94,7 +94,10 @@ export function createIamDatabaseHelpers(spec) {
 
     const runtimeWithoutDatabase = { ...env };
     for (const key of Object.keys(runtimeWithoutDatabase)) {
-      if (/^SDKWORK_(?!DATABASE_)[A-Z0-9_]+_DATABASE_/u.test(key)) {
+      // SDKWORK_OEM_DATABASE_PROFILE_REF is an OEM deployment profile name,
+      // not a retired database connection setting (OEM_DEPLOYMENT_SPEC §5).
+      if (key !== 'SDKWORK_OEM_DATABASE_PROFILE_REF'
+        && /^SDKWORK_(?!DATABASE_)[A-Z0-9_]+_DATABASE_/u.test(key)) {
         throw new Error(`${key} is retired; use SDKWORK_DATABASE_*`);
       }
       const processDatabaseControl = key.startsWith('SDKWORK_DATABASE_TEMPORARY_');
